@@ -1,16 +1,82 @@
-import { Toaster } from "react-hot-toast"
+import type { ReactNode } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { Toaster } from 'react-hot-toast';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { Layout } from './components/layout/Layout';
+import { DashboardLayout } from './components/layout/DashboardLayout';
+import { Home } from './pages/Home';
+import { Philosophy } from './pages/Philosophy';
+import { Dashboard } from './pages/Dashboard';
+import { History } from './pages/History';
+import { SignIn } from './pages/SignIn';
+import { SignUp } from './pages/SignUp';
 
-
-
-function App() {
-
-  return (
-    
-    <div>
-      <Toaster position="bottom-right"/>
-      hello
-    </div>
-  )
+function ProtectedAppRoute({ children }: { children: ReactNode }) {
+  const { isSignedIn } = useAuth();
+  if (!isSignedIn) {
+    return <Navigate to="/signin" replace />;
+  }
+  return <DashboardLayout>{children}</DashboardLayout>;
 }
 
-export default App
+function App() {
+  return (
+    <AuthProvider>
+      <Toaster
+        position="bottom-right"
+        toastOptions={{
+          style: {
+            background: '#1A1A1A',
+            color: '#F4EFE9',
+            borderRadius: '0px',
+            fontFamily: '"DM Sans", system-ui, sans-serif',
+            fontSize: '13px',
+          },
+        }}
+      />
+      <Routes>
+        {/* Public marketing pages */}
+        <Route
+          path="/"
+          element={
+            <Layout>
+              <Home />
+            </Layout>
+          }
+        />
+        <Route
+          path="/philosophy"
+          element={
+            <Layout>
+              <Philosophy />
+            </Layout>
+          }
+        />
+
+        {/* Standalone Auth pages */}
+        <Route path="/signin" element={<SignIn />} />
+        <Route path="/signup" element={<SignUp />} />
+
+        {/* Dedicated App pages (separated from marketing layout & protected) */}
+        <Route
+          path="/dashboard"
+          element={
+            <ProtectedAppRoute>
+              <Dashboard />
+            </ProtectedAppRoute>
+          }
+        />
+        <Route
+          path="/history"
+          element={
+            <ProtectedAppRoute>
+              <History />
+            </ProtectedAppRoute>
+          }
+        />
+      </Routes>
+    </AuthProvider>
+  );
+}
+
+export default App;
