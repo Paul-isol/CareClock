@@ -1,1 +1,109 @@
 @import "tailwindcss";
+
+@theme {
+  /* Paper.design exact palette tokens */
+  --color-cream: #F4EFE9;
+  --color-cream-dark: #E8E0D6;
+  --color-ink: #1A1A1A;
+  --color-body: #4A4A4A;
+  --color-muted: #6B6B6B;
+  --color-border: #D9D9D9;
+  --color-divider: #E4DDD4;
+  --color-surface: #FFFFFF;
+
+  /* Typography mapped directly from Paper.design */
+  --font-serif: "Cormorant Garamond", Georgia, Cambria, serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+
+  /* Accessible semantic adherence states (high contrast, editorial warmth) */
+  --color-taken: #2F5D46;
+  --color-taken-bg: #EBF3EE;
+  --color-missed: #8C2F2F;
+  --color-missed-bg: #F9ECEC;
+  --color-pending: #7A5C29;
+  --color-pending-bg: #F8F2E6;
+  --color-skipped: #525252;
+  --color-skipped-bg: #EFEFEF;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  background-color: var(--color-surface);
+}
+
+body {
+  margin: 0;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Clear keyboard focus ring for elderly accessibility */
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+@media print {
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+}
+
+@theme {
+  /* Paper.design exact palette tokens */
+  --color-cream: #F4EFE9;
+  --color-cream-dark: #E8E0D6;
+  --color-ink: #1A1A1A;
+  --color-body: #4A4A4A;
+  --color-muted: #6B6B6B;
+  --color-border: #D9D9D9;
+  --color-divider: #E4DDD4;
+  --color-surface: #FFFFFF;
+
+  /* Typography mapped directly from Paper.design */
+  --font-serif: "Cormorant Garamond", Georgia, Cambria, serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+
+  /* Accessible semantic adherence states (high contrast, editorial warmth) */
+  --color-taken: #2F5D46;
+  --color-taken-bg: #EBF3EE;
+  --color-missed: #8C2F2F;
+  --color-missed-bg: #F9ECEC;
+  --color-pending: #7A5C29;
+  --color-pending-bg: #F8F2E6;
+  --color-skipped: #525252;
+  --color-skipped-bg: #EFEFEF;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  background-color: var(--color-surface);
+}
+
+body {
+  margin: 0;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Clear keyboard focus ring for elderly accessibility */
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+@media print {
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+}
