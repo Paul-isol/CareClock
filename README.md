@@ -238,17 +238,6 @@ cd server && npm run build
 
 ---
 
-## Visual Preview & Demonstration
-
-CareClock's visual assets live in `client/public/images/` and are paired with the `Cormorant Garamond` + `DM Sans` editorial theme (`#F4EFE9` warm ivory, `#1A1A1A` ink):
-
-| Landing Hero | Medication Dashboard Pillar |
-| :---: | :---: |
-| ![CareClock hero scene](client/public/images/hero-careclock.png) | ![CareClock schedule pillar](client/public/images/pillar-dashboard.png) |
-
-| Accessible Alerts Pillar | Consultation History Pillar |
-| :---: | :---: |
-| ![CareClock alerts pillar](client/public/images/pillar-alerts.png) | ![CareClock history pillar](client/public/images/pillar-history.png) |
 
 ### Short Demonstration Flow
 1. Visit `/` to browse the CareClock editorial landing page (**Sign In** and **Sign Up** are shown; **Open App** stays hidden while signed out).
