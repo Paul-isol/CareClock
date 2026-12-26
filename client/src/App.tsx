@@ -12,7 +12,14 @@ import { SignIn } from './pages/SignIn';
 import { SignUp } from './pages/SignUp';
 
 function ProtectedAppRoute({ children }: { children: ReactNode }) {
-  const { isSignedIn } = useAuth();
+  const { isSignedIn, isLoading } = useAuth();
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-cream font-sans text-[13px] uppercase tracking-[1.6px] text-body">
+        Loading CareClock…
+      </div>
+    );
+  }
   if (!isSignedIn) {
     return <Navigate to="/signin" replace />;
   }

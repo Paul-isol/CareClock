@@ -29,7 +29,7 @@ export function MedicationModal({
   const [dosage, setDosage] = useState('');
   const [instructions, setInstructions] = useState('');
   const [reminderTime, setReminderTime] = useState('08:00');
-  const [daysOfWeek, setDaysOfWeek] = useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
+  const [daysOfWeek, setDaysOfWeek] = useState<number[]>([1, 2, 3, 4, 5, 6, 7]);
 
   useEffect(() => {
     if (editingMedication) {
@@ -38,14 +38,14 @@ export function MedicationModal({
       setInstructions(editingMedication.instructions);
       setReminderTime(editingMedication.schedules[0]?.reminderTime ?? '08:00');
       setDaysOfWeek(
-        editingMedication.schedules[0]?.daysOfWeek ?? [0, 1, 2, 3, 4, 5, 6],
+        editingMedication.schedules[0]?.daysOfWeek ?? [1, 2, 3, 4, 5, 6, 7],
       );
     } else {
       setName('');
       setDosage('');
       setInstructions('');
       setReminderTime('08:00');
-      setDaysOfWeek([0, 1, 2, 3, 4, 5, 6]);
+      setDaysOfWeek([1, 2, 3, 4, 5, 6, 7]);
     }
   }, [editingMedication, isOpen]);
 
@@ -165,13 +165,14 @@ export function MedicationModal({
               Days of Week
             </span>
             <div className="flex flex-wrap gap-2">
-              {DAY_LABELS.map((label, dayIdx) => {
-                const active = daysOfWeek.includes(dayIdx);
+              {DAY_LABELS.map((label, idx) => {
+                const dayNumber = idx + 1; // 1 = Mon .. 7 = Sun
+                const active = daysOfWeek.includes(dayNumber);
                 return (
                   <button
                     key={label}
                     type="button"
-                    onClick={() => toggleDay(dayIdx)}
+                    onClick={() => toggleDay(dayNumber)}
                     className={`min-w-[46px] px-2.5 py-2 font-sans text-[12px] uppercase tracking-[0.8px] border transition-colors cursor-pointer ${
                       active
                         ? 'bg-ink text-cream border-ink'

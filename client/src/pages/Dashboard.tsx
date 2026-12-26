@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Plus } from 'lucide-react';
 import { DoseAlertBanner } from '../components/alerts/DoseAlertBanner';
@@ -8,25 +8,49 @@ import {
   type MedicationFormValues,
 } from '../components/dashboard/MedicationModal';
 import { Button } from '../components/ui/Button';
+import { useAuth } from '../context/AuthContext';
 import {
-  INITIAL_DOSE_LOGS,
-  INITIAL_MEDICATIONS,
-  INITIAL_PROFILE,
-} from '../data/mockMedications';
+  archiveMedication,
+  createMedication,
+  fetchMedications,
+  restoreMedication,
+  updateMedication,
+} from '../api/medicationApi';
+import { fetchTodayAlerts, updateDoseLogStatus } from '../api/doseLogApi';
+import { getApiErrorMessage } from '../api/axios';
 import type { DoseLog, Medication } from '../types/medication';
 
 export function Dashboard() {
-  const [medications, setMedications] =
-    useState<Medication[]>(INITIAL_MEDICATIONS);
-  const [doseLogs, setDoseLogs] = useState<DoseLog[]>(INITIAL_DOSE_LOGS);
+  const { user } = useAuth();
+  const timezone = user?.timezone ?? 'UTC';
+
+  const [medications, setMedications] = useState<Medication[]>([]);
+  const [alerts, setAlerts] = useState<DoseLog[]>([]);
+  const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'active' | 'archived'>('active');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingMed, setEditingMed] = useState<Medication | null>(null);
 
-  const pendingDose = useMemo(
-    () => doseLogs.find((log) => log.status === 'PENDING') ?? null,
-    [doseLogs],
-  );
+  const loadDashboard = useCallback(async () => {
+    try {
+      const [meds, today] = await Promise.all([
+        fetchMedications(),
+        fetchTodayAlerts(),
+      ]);
+      setMedications(meds);
+      setAlerts(today.alerts);
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'Failed to load dashboard data.'));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadDashboard();
+  }, [loadDashboard]);
+
+  const pendingDose = alerts[0] ?? null;
 
   const filteredMedications = useMemo(
     () =>
@@ -39,23 +63,18 @@ export function Dashboard() {
   const activeCount = medications.filter((m) => m.isActive).length;
   const archivedCount = medications.filter((m) => !m.isActive).length;
 
-  const handleLogDose = (logId: string, status: 'TAKEN' | 'SKIPPED') => {
-    setDoseLogs((prev) =>
-      prev.map((log) =>
-        log.id === logId
-          ? {
-              ...log,
-              status,
-              takenAt: status === 'TAKEN' ? new Date().toISOString() : null,
-            }
-          : log,
-      ),
-    );
-    toast.success(
-      status === 'TAKEN'
-        ? 'Dose marked as Taken.'
-        : 'Dose marked as Skipped.',
-    );
+  const handleLogDose = async (logId: string, status: 'TAKEN' | 'SKIPPED') => {
+    try {
+      await updateDoseLogStatus(logId, status);
+      toast.success(
+        status === 'TAKEN'
+          ? 'Dose marked as Taken.'
+          : 'Dose marked as Skipped.',
+      );
+      await loadDashboard();
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'Failed to update dose status.'));
+    }
   };
 
   const handleOpenAdd = () => {
@@ -68,71 +87,59 @@ export function Dashboard() {
     setModalOpen(true);
   };
 
-  const handleSaveMedication = (values: MedicationFormValues) => {
-    if (editingMed) {
-      setMedications((prev) =>
-        prev.map((m) =>
-          m.id === editingMed.id
-            ? {
-                ...m,
-                name: values.name,
-                dosage: values.dosage,
-                instructions: values.instructions,
-                schedules: [
-                  {
-                    id: m.schedules[0]?.id ?? `sch-${Date.now()}`,
-                    medicationId: m.id,
-                    reminderTime: values.reminderTime,
-                    daysOfWeek: values.daysOfWeek,
-                  },
-                  ...m.schedules.slice(1),
-                ],
-              }
-            : m,
-        ),
-      );
-      toast.success(`${values.name} updated.`);
-    } else {
-      const id = `med-${Date.now()}`;
-      const newMed: Medication = {
-        id,
-        userId: 'user-1',
+  const handleSaveMedication = async (values: MedicationFormValues) => {
+    try {
+      const payload = {
         name: values.name,
         dosage: values.dosage,
         instructions: values.instructions,
-        startDate: new Date().toISOString().slice(0, 10),
-        endDate: null,
-        isActive: true,
         schedules: [
           {
-            id: `sch-${Date.now()}`,
-            medicationId: id,
             reminderTime: values.reminderTime,
             daysOfWeek: values.daysOfWeek,
           },
+          ...(editingMed ? editingMed.schedules.slice(1).map((s) => ({
+            reminderTime: s.reminderTime,
+            daysOfWeek: s.daysOfWeek,
+          })) : []),
         ],
       };
-      setMedications((prev) => [newMed, ...prev]);
-      toast.success(`${values.name} added to your schedule.`);
+
+      if (editingMed) {
+        await updateMedication(editingMed.id, payload);
+        toast.success(`${values.name} updated.`);
+      } else {
+        await createMedication(payload);
+        toast.success(`${values.name} added to your schedule.`);
+      }
+
+      setModalOpen(false);
+      setEditingMed(null);
+      await loadDashboard();
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'Failed to save medication.'));
     }
-    setModalOpen(false);
-    setEditingMed(null);
   };
 
   // Safe archiving only — never hard delete per AGENTS.md
-  const handleToggleArchive = (medicationId: string) => {
+  const handleToggleArchive = async (medicationId: string) => {
     const target = medications.find((m) => m.id === medicationId);
     if (!target) return;
-    setMedications((prev) =>
-      prev.map((m) =>
-        m.id === medicationId ? { ...m, isActive: !m.isActive } : m,
-      ),
-    );
-    toast.success(
-      target.isActive
-        ? `${target.name} archived. Historical dose logs preserved.`
-        : `${target.name} restored to active medications.`,
-    );
+
+    try {
+      if (target.isActive) {
+        await archiveMedication(medicationId);
+        toast.success(
+          `${target.name} archived. Historical dose logs preserved.`,
+        );
+      } else {
+        await restoreMedication(medicationId);
+        toast.success(`${target.name} restored to active medications.`);
+      }
+      await loadDashboard();
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'Failed to update medication.'));
+    }
   };
 
   return (
@@ -142,7 +149,7 @@ export function Dashboard() {
         <div className="mx-auto flex max-w-[1280px] flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div className="flex flex-col gap-3">
             <span className="font-sans text-[10px] uppercase tracking-[2px] text-body">
-              Patient Dashboard · {INITIAL_PROFILE.fullName} ({INITIAL_PROFILE.timezone})
+              Patient Dashboard · {user?.fullName ?? 'Patient'} ({timezone})
             </span>
             <h1 className="font-serif text-[44px] md:text-[56px] font-light leading-none text-ink">
               Medication <span className="italic">Schedule</span>
@@ -164,7 +171,7 @@ export function Dashboard() {
         {/* Live Reminder Alert UI */}
         <DoseAlertBanner
           pendingDose={pendingDose}
-          timezone={INITIAL_PROFILE.timezone}
+          timezone={timezone}
           onLogDose={handleLogDose}
         />
 
@@ -200,16 +207,33 @@ export function Dashboard() {
         </div>
 
         {/* Cards Grid */}
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {filteredMedications.map((med) => (
-            <MedicationCard
-              key={med.id}
-              medication={med}
-              onEdit={handleOpenEdit}
-              onToggleArchive={handleToggleArchive}
-            />
-          ))}
-        </div>
+        {loading ? (
+          <p className="py-10 font-sans text-[15px] font-light text-muted">
+            Loading your medication schedule…
+          </p>
+        ) : filteredMedications.length === 0 ? (
+          <div className="border border-divider bg-cream/40 px-6 py-12 text-center">
+            <p className="font-serif text-[28px] font-light text-ink">
+              No {filter} medications yet
+            </p>
+            <p className="mt-2 font-sans text-[15px] font-light text-body">
+              {filter === 'active'
+                ? 'Click "Add Medication" to create your first daily prescription.'
+                : 'Archived prescriptions will appear here while keeping their dose logs intact.'}
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {filteredMedications.map((med) => (
+              <MedicationCard
+                key={med.id}
+                medication={med}
+                onEdit={handleOpenEdit}
+                onToggleArchive={handleToggleArchive}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
       <MedicationModal

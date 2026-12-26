@@ -4,22 +4,32 @@ import toast from 'react-hot-toast';
 import { AuthLayout } from '../components/layout/AuthLayout';
 import { Button } from '../components/ui/Button';
 import { useAuth } from '../context/AuthContext';
+import { getApiErrorMessage } from '../api/axios';
 
 export function SignIn() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const { signIn } = useAuth();
   const navigate = useNavigate();
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!email.trim() || !password.trim()) {
       toast.error('Please enter both your email and password.');
       return;
     }
-    signIn(email);
-    toast.success('Welcome back to CareClock.');
-    navigate('/dashboard');
+
+    setSubmitting(true);
+    try {
+      await signIn({ email: email.trim(), password });
+      toast.success('Welcome back to CareClock.');
+      navigate('/dashboard');
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'Sign in failed.'));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -73,8 +83,12 @@ export function SignIn() {
             />
           </label>
 
-          <Button type="submit" className="mt-2 h-[48px] w-full">
-            Sign In
+          <Button
+            type="submit"
+            disabled={submitting}
+            className="mt-2 h-[48px] w-full disabled:opacity-60"
+          >
+            {submitting ? 'Signing In…' : 'Sign In'}
           </Button>
         </form>
 

@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { AuthLayout } from '../components/layout/AuthLayout';
 import { Button } from '../components/ui/Button';
 import { useAuth } from '../context/AuthContext';
+import { getApiErrorMessage } from '../api/axios';
 
 const TIMEZONE_OPTIONS = [
   'Asia/Kolkata',
@@ -24,23 +25,33 @@ export function SignUp() {
     const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
     return TIMEZONE_OPTIONS.includes(detected) ? detected : 'Asia/Kolkata';
   });
+  const [submitting, setSubmitting] = useState(false);
 
   const { signUp } = useAuth();
   const navigate = useNavigate();
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!fullName.trim() || !email.trim() || password.length < 6) {
       toast.error('Please fill all fields (password at least 6 characters).');
       return;
     }
-    signUp({
-      fullName: fullName.trim(),
-      email: email.trim(),
-      timezone,
-    });
-    toast.success('Account created. Welcome to CareClock.');
-    navigate('/dashboard');
+
+    setSubmitting(true);
+    try {
+      await signUp({
+        fullName: fullName.trim(),
+        email: email.trim(),
+        password,
+        timezone,
+      });
+      toast.success('Account created. Welcome to CareClock.');
+      navigate('/dashboard');
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'Account creation failed.'));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -127,8 +138,12 @@ export function SignUp() {
             </select>
           </label>
 
-          <Button type="submit" className="mt-2 h-[48px] w-full">
-            Create Account
+          <Button
+            type="submit"
+            disabled={submitting}
+            className="mt-2 h-[48px] w-full disabled:opacity-60"
+          >
+            {submitting ? 'Creating Account…' : 'Create Account'}
           </Button>
         </form>
 

@@ -186,4 +186,5 @@ export const INITIAL_DOSE_LOGS: DoseLog[] = [
   },
 ];
 
-export const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+// 1-indexed weekday labels matching AGENTS.md & server schema (1 = Mon .. 7 = Sun)
+export const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
