@@ -4,7 +4,7 @@ export interface MedicationSchedule {
   id: string;
   medicationId: string;
   reminderTime: string; // HH:mm in patient's local timezone
-  daysOfWeek: number[]; // 0 = Sun ... 6 = Sat
+  daysOfWeek: number[]; // 1 = Mon ... 7 = Sun (matches server schema)
 }
 
 export interface Medication {

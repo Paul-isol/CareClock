@@ -1,50 +1,81 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react';
 import type { PatientProfile } from '../types/medication';
-import { INITIAL_PROFILE } from '../data/mockMedications';
-
-/**
- * Development toggle:
- * Set to `true` to start signed in and show "Open App" immediately.
- * Set to `false` to test the signed-out marketing view & Sign In / Sign Up flow.
- */
-export const DEV_IS_SIGNED_IN = false;
+import {
+  fetchCurrentUser,
+  loginUser,
+  logoutUser,
+  registerUser,
+  type LoginPayload,
+  type RegisterPayload,
+} from '../api/authApi';
 
 interface AuthContextValue {
   isSignedIn: boolean;
+  isLoading: boolean;
   user: PatientProfile | null;
-  signIn: (email: string) => void;
-  signUp: (profile: PatientProfile) => void;
-  signOut: () => void;
+  signIn: (payload: LoginPayload) => Promise<void>;
+  signUp: (payload: RegisterPayload) => Promise<void>;
+  signOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [isSignedIn, setIsSignedIn] = useState<boolean>(DEV_IS_SIGNED_IN);
-  const [user, setUser] = useState<PatientProfile | null>(
-    DEV_IS_SIGNED_IN ? INITIAL_PROFILE : null,
-  );
+  const [user, setUser] = useState<PatientProfile | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  const signIn = (email: string) => {
-    setUser({
-      ...INITIAL_PROFILE,
-      email: email.trim() || INITIAL_PROFILE.email,
-    });
-    setIsSignedIn(true);
+  useEffect(() => {
+    let active = true;
+    fetchCurrentUser()
+      .then((currentUser) => {
+        if (active) setUser(currentUser);
+      })
+      .catch(() => {
+        if (active) setUser(null);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const signIn = async (payload: LoginPayload) => {
+    const loggedInUser = await loginUser(payload);
+    setUser(loggedInUser);
   };
 
-  const signUp = (profile: PatientProfile) => {
-    setUser(profile);
-    setIsSignedIn(true);
+  const signUp = async (payload: RegisterPayload) => {
+    const createdUser = await registerUser(payload);
+    setUser(createdUser);
   };
 
-  const signOut = () => {
-    setIsSignedIn(false);
-    setUser(null);
+  const signOut = async () => {
+    try {
+      await logoutUser();
+    } finally {
+      setUser(null);
+    }
   };
 
   return (
-    <AuthContext.Provider value={{ isSignedIn, user, signIn, signUp, signOut }}>
+    <AuthContext.Provider
+      value={{
+        isSignedIn: Boolean(user),
+        isLoading,
+        user,
+        signIn,
+        signUp,
+        signOut,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

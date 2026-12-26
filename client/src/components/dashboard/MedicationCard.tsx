@@ -11,7 +11,7 @@ interface MedicationCardProps {
 
 function formatDays(days: number[]) {
   if (days.length === 7) return 'Every day';
-  return days.map((d) => DAY_LABELS[d]).join(', ');
+  return days.map((d) => DAY_LABELS[d - 1] ?? '').filter(Boolean).join(', ');
 }
 
 export function MedicationCard({

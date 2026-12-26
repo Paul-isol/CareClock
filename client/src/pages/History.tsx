@@ -1,9 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
 import { Printer } from 'lucide-react';
 import { AdherenceLogTable } from '../components/history/AdherenceLogTable';
 import { Button } from '../components/ui/Button';
-import { INITIAL_DOSE_LOGS, INITIAL_PROFILE } from '../data/mockMedications';
-import type { DoseStatus } from '../types/medication';
+import { useAuth } from '../context/AuthContext';
+import { fetchDoseLogs, type AdherenceSummary } from '../api/doseLogApi';
+import { getApiErrorMessage } from '../api/axios';
+import type { DoseLog, DoseStatus } from '../types/medication';
 
 const STATUS_FILTERS: Array<'ALL' | DoseStatus> = [
   'ALL',
@@ -13,26 +16,44 @@ const STATUS_FILTERS: Array<'ALL' | DoseStatus> = [
   'PENDING',
 ];
 
+const EMPTY_SUMMARY: AdherenceSummary = {
+  total: 0,
+  taken: 0,
+  missed: 0,
+  skipped: 0,
+  pending: 0,
+  adherenceRate: 0,
+};
+
 export function History() {
+  const { user } = useAuth();
   const [statusFilter, setStatusFilter] = useState<'ALL' | DoseStatus>('ALL');
+  const [logs, setLogs] = useState<DoseLog[]>([]);
+  const [summary, setSummary] = useState<AdherenceSummary>(EMPTY_SUMMARY);
+  const [timezone, setTimezone] = useState<string>(user?.timezone ?? 'UTC');
+  const [loading, setLoading] = useState(true);
 
-  const filteredLogs = useMemo(() => {
-    const sorted = [...INITIAL_DOSE_LOGS].sort(
-      (a, b) =>
-        new Date(b.scheduledFor).getTime() - new Date(a.scheduledFor).getTime(),
-    );
-    if (statusFilter === 'ALL') return sorted;
-    return sorted.filter((log) => log.status === statusFilter);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    fetchDoseLogs(statusFilter)
+      .then((res) => {
+        if (!active) return;
+        setLogs(res.logs);
+        setSummary(res.summary);
+        setTimezone(res.timezone);
+      })
+      .catch((error) => {
+        if (!active) return;
+        toast.error(getApiErrorMessage(error, 'Failed to load adherence history.'));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [statusFilter]);
-
-  const counts = useMemo(() => {
-    const total = INITIAL_DOSE_LOGS.length;
-    const taken = INITIAL_DOSE_LOGS.filter((l) => l.status === 'TAKEN').length;
-    const missed = INITIAL_DOSE_LOGS.filter((l) => l.status === 'MISSED').length;
-    const completed = taken + missed;
-    const rate = completed > 0 ? Math.round((taken / completed) * 100) : 0;
-    return { total, taken, missed, rate };
-  }, []);
 
   return (
     <div className="w-full bg-white pb-[90px]">
@@ -41,14 +62,14 @@ export function History() {
         <div className="mx-auto flex max-w-[1280px] flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div className="flex flex-col gap-3">
             <span className="font-sans text-[10px] uppercase tracking-[2px] text-body">
-              Doctor Consultation View · {INITIAL_PROFILE.fullName}
+              Doctor Consultation View · {user?.fullName ?? 'Patient'}
             </span>
             <h1 className="font-serif text-[44px] md:text-[56px] font-light leading-none text-ink">
               Adherence <span className="italic">History</span>
             </h1>
             <p className="max-w-[560px] font-sans text-[16px] font-light leading-[24px] text-body">
               A chronological record of Taken, Missed, Skipped and Pending doses
-              computed in the patient’s timezone ({INITIAL_PROFILE.timezone}).
+              computed in the patient’s timezone ({timezone}).
             </p>
           </div>
           <Button
@@ -70,7 +91,7 @@ export function History() {
               Adherence Rate
             </p>
             <p className="mt-2 font-serif text-[42px] font-light leading-none text-ink">
-              {counts.rate}%
+              {summary.adherenceRate}%
             </p>
           </div>
           <div className="border border-divider bg-white p-6">
@@ -78,7 +99,7 @@ export function History() {
               Doses Taken
             </p>
             <p className="mt-2 font-serif text-[42px] font-light leading-none text-taken">
-              {counts.taken}
+              {summary.taken}
             </p>
           </div>
           <div className="border border-divider bg-white p-6">
@@ -86,7 +107,7 @@ export function History() {
               Doses Missed
             </p>
             <p className="mt-2 font-serif text-[42px] font-light leading-none text-missed">
-              {counts.missed}
+              {summary.missed}
             </p>
           </div>
           <div className="border border-divider bg-white p-6">
@@ -94,7 +115,7 @@ export function History() {
               Total Logged
             </p>
             <p className="mt-2 font-serif text-[42px] font-light leading-none text-ink">
-              {counts.total}
+              {summary.total}
             </p>
           </div>
         </div>
@@ -118,10 +139,13 @@ export function History() {
         </div>
 
         {/* Chronological Table */}
-        <AdherenceLogTable
-          logs={filteredLogs}
-          timezone={INITIAL_PROFILE.timezone}
-        />
+        {loading ? (
+          <p className="py-10 font-sans text-[15px] font-light text-muted">
+            Loading dose history…
+          </p>
+        ) : (
+          <AdherenceLogTable logs={logs} timezone={timezone} />
+        )}
       </div>
     </div>
   );
